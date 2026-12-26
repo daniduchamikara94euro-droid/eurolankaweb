@@ -3,8 +3,29 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
 const getOptValue = (opt) => { if (!opt) return ''; return typeof opt === 'string' ? opt : (opt.value ?? '') }
-const getOptPrice = (opt) => typeof opt === 'object' && opt && opt.price && opt.price.trim() !== '' ? opt.price.trim() : null
 const isOptDisabled = (opt) => typeof opt === 'object' && opt && opt.disabled === true
+
+const WHATSAPP_NUMBER = '94776970864'
+const PHONE_DISPLAY = '+94 77 697 0864'
+
+const buildQuoteMessage = (product, selected, selectedSubColor) => {
+  const lines = (product?.variants || [])
+    .map((v) => {
+      const val = selected[v.name]
+      if (!val) return null
+      const sub = selectedSubColor[v.name]
+      return `• ${v.name}: ${val}${sub ? ` (${sub})` : ''}`
+    })
+    .filter(Boolean)
+  return [
+    'Hello Euro Lanka!',
+    '',
+    `I'd like a price quote for *${product?.name}*${product?.category ? ` (${product.category})` : ''}.`,
+    ...(lines.length ? ['', ...lines] : []),
+    '',
+    'Quantity: ',
+  ].join('\n')
+}
 
 const buildInitialSelected = (product) => {
   const initial = {}
@@ -108,43 +129,15 @@ export default function ProductModal({ product, onClose }) {
               <span className="self-start px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
                 {product.category}
               </span>
-              <h2 className="text-2xl font-black text-white leading-tight">{product.name}</h2>
+              <h2 className="text-2xl font-black text-white leading-tight pr-10">{product.name}</h2>
 
-              <div className="flex items-baseline gap-2">
-                {(() => {
-                  if (!product?.variants?.length) return (
-                    <span className="text-3xl font-black gradient-text">{product?.price}</span>
-                  )
-                  const variants = lastChanged
-                    ? [product.variants.find(v => v.name === lastChanged), ...product.variants.filter(v => v.name !== lastChanged)].filter(Boolean)
-                    : product.variants
-                  let price = product?.price
-                  for (const v of variants) {
-                    const selVal = selected[v.name]
-                    const opt = v.options.find(o => (v.type === 'color' ? o.label : getOptValue(o)) === selVal)
-                    if (v.type !== 'color' && opt?.colors?.length > 0) {
-                      const subColorLabel = selectedSubColor[v.name]
-                      const colorOpt = opt.colors.find(c => c.label === subColorLabel)
-                      const cp = colorOpt?.price?.trim()
-                      if (cp) { price = cp; break }
-                    }
-                    const p = getOptPrice(opt)
-                    if (p) { price = p; break }
-                  }
-                  return (
-                    <AnimatePresence mode="wait">
-                      <motion.span key={price} className="text-3xl font-black gradient-text"
-                        initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}
-                        transition={{ duration: 0.18 }}>
-                        {price}
-                      </motion.span>
-                    </AnimatePresence>
-                  )
-                })()}
-                <span className="text-slate-500 text-sm">/ unit</span>
-              </div>
+              {product.description && (
+                <p className="text-slate-300 text-sm leading-relaxed">{product.description}</p>
+              )}
 
-              <div className="h-px bg-gradient-to-r from-sky-500/30 to-transparent" />
+              {product.variants?.length > 0 && (
+                <div className="h-px bg-gradient-to-r from-sky-500/30 to-transparent" />
+              )}
 
               {product.variants?.map((variant) => {
                 const selectedOpt = variant.type === 'color'
@@ -309,12 +302,35 @@ export default function ProductModal({ product, onClose }) {
                 )
               })}
 
-              <p className="text-slate-300 text-sm leading-relaxed">{product.description}</p>
+              {/* Price on request — replaces the old price display */}
+              <div className="mt-auto rounded-2xl border border-sky-500/20 bg-gradient-to-br from-sky-500/10 to-blue-600/5 p-4 sm:p-5 flex flex-col gap-3">
+                <div>
+                  <p className="text-white font-bold">Price on request</p>
+                  <p className="text-slate-400 text-xs leading-relaxed mt-1">
+                    Pricing depends on quantity and finish. Send us your selection and we'll reply with a quote — bulk orders get better rates.
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <a
+                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(buildQuoteMessage(product, selected, selectedSubColor))}`}
+                    target="_blank" rel="noopener noreferrer"
+                    className="glow-btn flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current" aria-hidden="true">
+                      <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z" />
+                    </svg>
+                    Get a quote on WhatsApp
+                  </a>
+                  <a href={`tel:+${WHATSAPP_NUMBER}`}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold glass border border-white/10 text-slate-200 hover:border-sky-500/40 hover:text-white transition-colors">
+                    📞 <span className="sm:hidden">{PHONE_DISPLAY}</span><span className="hidden sm:inline">Call</span>
+                  </a>
+                </div>
+              </div>
 
               <div className="flex flex-wrap gap-3 text-xs text-slate-400">
                 <span className="flex items-center gap-1.5"><span className="text-green-400">✓</span> Quality Inspected</span>
                 <span className="flex items-center gap-1.5"><span className="text-green-400">✓</span> Direct Import</span>
-                <span className="flex items-center gap-1.5"><span className="text-green-400">✓</span> Bulk Pricing Available</span>
+                <span className="flex items-center gap-1.5"><span className="text-green-400">✓</span> Bulk Orders Welcome</span>
               </div>
             </div>
           </div>

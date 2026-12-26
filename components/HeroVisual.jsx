@@ -146,13 +146,6 @@ export default function HeroVisual() {
                         {slide.badge}
                       </div>
                     )}
-                    {/* top-right price */}
-                    {slide.price && (
-                      <div className="absolute top-4 right-4 px-3 py-1.5 rounded-full text-[11px] font-black"
-                        style={{ background: 'rgba(251,191,36,0.15)', border: '1px solid rgba(251,191,36,0.32)', color: '#fbbf24', backdropFilter: 'blur(12px)' }}>
-                        {slide.price}
-                      </div>
-                    )}
                     {/* gloss sheen */}
                     <div className="absolute inset-0 rounded-2xl pointer-events-none"
                       style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.07) 0%, transparent 45%)', boxShadow: '0 0 50px rgba(14,165,233,0.22), inset 0 0 0 1px rgba(14,165,233,0.18)' }} />
