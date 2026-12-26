@@ -1,5 +1,6 @@
 'use client'
 import { createContext, useContext, useState, useEffect } from 'react'
+import { adminFetch } from '@/lib/adminFetch'
 
 const IMG = {
   silver:   'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=500&h=400&q=80',
@@ -194,7 +195,7 @@ const ProductsContext = createContext(null)
 
 async function syncToKV(products, featured) {
   try {
-    await fetch('/api/products', {
+    await adminFetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ products, featured }),

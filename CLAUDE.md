@@ -19,7 +19,7 @@ There are no test or lint scripts configured.
 ### Directory Structure
 
 - `app/(site)/` — Main website pages (home, products, about, contact) using a route group
-- `app/admin/` — PIN-protected admin dashboard (`admin2024`)
+- `app/admin/` — PIN-protected admin dashboard (PIN checked server-side, see Admin Panel)
 - `app/api/upload/` — Image upload API route (Vercel Blob or base64 fallback)
 - `components/` — Reusable UI components
 - `context/ProductsContext.js` — Central state: products array + featured IDs
@@ -59,4 +59,8 @@ Glass-morphism utility classes (`.glass`, `.glass-card`, `.neon-card`, `.glow-bt
 
 ### Admin Panel
 
-Route `/admin` — PIN `admin2024` stored in `sessionStorage`. Supports full product CRUD, variant builder, image upload/crop, and featured product management (max 4).
+Route `/admin` — the PIN is the `ADMIN_PIN` env var (never in code). `POST /api/admin/login` checks it server-side (10 wrong tries per IP per 15 min, counted in KV) and sets an httpOnly signed cookie `elw_admin` (12h, HMAC keyed with `ADMIN_SESSION_SECRET` + PIN, so changing either logs everyone out). Every `POST` on `/api/products`, `/api/gallery`, `/api/hero`, `/api/upload` calls `requireAdmin()` from `lib/adminAuth.js`; client write calls go through `lib/adminFetch.js`, which drops back to the PIN screen on 401. Both env vars are required — without them login returns 503.
+
+To change the PIN: update `ADMIN_PIN` in Vercel and redeploy.
+
+Supports full product CRUD, variant builder, image upload/crop, and featured product management (max 4).

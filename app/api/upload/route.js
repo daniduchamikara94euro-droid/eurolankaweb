@@ -1,10 +1,14 @@
 import { put } from '@vercel/blob'
 import { NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/adminAuth'
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']
 const MAX_BYTES = 10 * 1024 * 1024
 
 export async function POST(request) {
+  const denied = requireAdmin(request)
+  if (denied) return denied
+
   try {
     const formData = await request.formData()
     const file = formData.get('file')

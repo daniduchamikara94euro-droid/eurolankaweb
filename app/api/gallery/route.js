@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/adminAuth'
 
 function getRedis() {
   const url   = process.env.KV_REST_API_URL
@@ -21,6 +22,9 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const denied = requireAdmin(request)
+  if (denied) return denied
+
   try {
     const redis = getRedis()
     if (!redis) return NextResponse.json({ ok: false, reason: 'KV not configured' })

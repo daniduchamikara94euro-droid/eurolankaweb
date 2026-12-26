@@ -3,9 +3,8 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useProducts } from '@/context/ProductsContext'
 import ProductCard from '@/components/ProductCard'
+import { adminFetch, ADMIN_LOGGED_OUT_EVENT } from '@/lib/adminFetch'
 
-const ADMIN_PIN = 'admin2024'
-const AUTH_KEY = 'elw_admin_auth'
 const CATEGORIES = ['Handles', 'Hinges', 'Slides', 'Fittings', 'Legs', 'Locks']
 
 const BLANK_PRODUCT = {
@@ -15,22 +14,34 @@ const BLANK_PRODUCT = {
 const getOptValue = (opt) => typeof opt === 'string' ? opt : opt.value
 
 /* ── PIN Screen ── */
-function PinScreen({ onAuth }) {
+function PinScreen({ onAuth, notice }) {
   const [pin, setPin] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(notice || '')
   const [shake, setShake] = useState(false)
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (pin === ADMIN_PIN) {
-      sessionStorage.setItem(AUTH_KEY, 'true')
-      onAuth()
-    } else {
-      setError('Incorrect PIN')
-      setShake(true)
-      setPin('')
-      setTimeout(() => setShake(false), 600)
+    if (busy || !pin) return
+    setBusy(true)
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ pin }),
+      })
+      if (res.ok) { onAuth(); return }
+      const data = await res.json().catch(() => ({}))
+      setError(data.error || 'Login failed')
+    } catch {
+      setError('Could not reach the server')
+    } finally {
+      setBusy(false)
     }
+    setShake(true)
+    setPin('')
+    setTimeout(() => setShake(false), 600)
   }
 
   return (
@@ -47,7 +58,7 @@ function PinScreen({ onAuth }) {
           <input type="password" value={pin} onChange={e => setPin(e.target.value)} placeholder="Enter PIN"
             className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/10 text-white text-center text-xl tracking-widest focus:outline-none focus:border-sky-500/60 transition-colors" autoFocus />
           {error && <p className="text-red-400 text-sm">{error}</p>}
-          <button type="submit" className="glow-btn w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600">Unlock</button>
+          <button type="submit" disabled={busy} className="glow-btn w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 disabled:opacity-60">{busy ? 'Checking…' : 'Unlock'}</button>
         </form>
       </div>
 
@@ -74,7 +85,7 @@ function VariantImagePicker({ value, onChange }) {
       const blob = await cropToBlob(file)
       const fd = new FormData()
       fd.append('file', blob, 'variant.jpg')
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const res = await adminFetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Upload failed')
       onChange(data.url)
@@ -387,7 +398,7 @@ function ImageUploader({ value, onChange }) {
       setStatus('uploading')
       const fd = new FormData()
       fd.append('file', blob, 'product.jpg')
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const res = await adminFetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Upload failed')
 
@@ -714,7 +725,7 @@ function GalleryManager({ showToast }) {
   const save = async (next) => {
     setImages(next)
     try {
-      await fetch('/api/gallery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: next }) })
+      await adminFetch('/api/gallery', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: next }) })
     } catch {}
   }
 
@@ -724,7 +735,7 @@ function GalleryManager({ showToast }) {
     try {
       const fd = new FormData()
       fd.append('file', file, file.name)
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const res = await adminFetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Upload failed')
       const defaultLabel = file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ')
@@ -888,7 +899,7 @@ function HeroManager({ showToast }) {
   const persist = async (next) => {
     setSlides(next)
     try {
-      await fetch('/api/hero', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hero: { slides: next } }) })
+      await adminFetch('/api/hero', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hero: { slides: next } }) })
       setSaved(true); setTimeout(() => setSaved(false), 2000)
     } catch { showToast('Save failed', 'error') }
   }
@@ -898,7 +909,7 @@ function HeroManager({ showToast }) {
     setBusyIdx(idx)
     try {
       const fd = new FormData(); fd.append('file', file, file.name)
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
+      const res = await adminFetch('/api/upload', { method: 'POST', body: fd })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Upload failed')
       const next = slides.map((s, i) => i === idx ? { ...s, img: data.url } : s)
@@ -1104,7 +1115,10 @@ function AdminPanel() {
               className="px-4 py-2 rounded-xl text-sm font-semibold glass border border-white/10 text-slate-300 hover:border-white/20 transition-colors">
               ← Back to Site
             </button>
-            <button onClick={() => { sessionStorage.removeItem(AUTH_KEY); window.location.reload() }}
+            <button onClick={async () => {
+                try { await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' }) } catch {}
+                window.location.reload()
+              }}
               className="px-4 py-2 rounded-xl text-sm font-semibold text-red-400 border border-red-500/30 hover:bg-red-500/10 transition-colors">
               Log Out
             </button>
@@ -1208,8 +1222,25 @@ function AdminPanel() {
 }
 
 export default function Admin() {
-  const [authed, setAuthed] = useState(false)
-  useEffect(() => { setAuthed(sessionStorage.getItem(AUTH_KEY) === 'true') }, [])
-  if (!authed) return <PinScreen onAuth={() => setAuthed(true)} />
+  // null = still asking the server whether the session cookie is valid
+  const [authed, setAuthed] = useState(null)
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    fetch('/api/admin/session', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => setAuthed(!!d.authed))
+      .catch(() => setAuthed(false))
+
+    const onLoggedOut = () => {
+      setNotice('Your session ended. Enter the PIN again — unsaved changes were not stored.')
+      setAuthed(false)
+    }
+    window.addEventListener(ADMIN_LOGGED_OUT_EVENT, onLoggedOut)
+    return () => window.removeEventListener(ADMIN_LOGGED_OUT_EVENT, onLoggedOut)
+  }, [])
+
+  if (authed === null) return <div className="min-h-screen" style={{ background: '#020810' }} />
+  if (!authed) return <PinScreen notice={notice} onAuth={() => { setNotice(''); setAuthed(true) }} />
   return <AdminPanel />
 }
